@@ -48,6 +48,8 @@ export interface RegisterPendingResponse {
 export interface AuthResponse {
   accessToken: string;
   refreshToken?: string;
+  /** Short-lived token used only by the Profile Assistant chatbot. */
+  chatbotToken?: string;
   user: User;
 }
 
@@ -63,6 +65,12 @@ export interface User {
   avatarUrl?: string;
   [key: string]: unknown;
 }
+
+/** Store/remove the chatbot role token alongside the normal auth tokens. */
+const storeChatbotToken = (token?: string | null): void => {
+  if (token) localStorage.setItem(STORAGE_KEYS.CHATBOT_TOKEN, token);
+  else localStorage.removeItem(STORAGE_KEYS.CHATBOT_TOKEN);
+};
 
 /**
  * Authentication Service
@@ -84,6 +92,7 @@ export const authService = {
       if (response.refreshToken) {
         localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, response.refreshToken);
       }
+      storeChatbotToken(response.chatbotToken);
       if (response.user) {
         localStorage.setItem(
           STORAGE_KEYS.USER_DATA,
@@ -123,6 +132,7 @@ export const authService = {
       if (response.refreshToken) {
         localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, response.refreshToken);
       }
+      storeChatbotToken(response.chatbotToken);
       if (response.user) {
         localStorage.setItem(
           STORAGE_KEYS.USER_DATA,
@@ -152,6 +162,7 @@ export const authService = {
     } finally {
       localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
       localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+      storeChatbotToken(null);
       localStorage.removeItem(STORAGE_KEYS.USER_DATA);
     }
   },
@@ -191,7 +202,15 @@ export const authService = {
   clearAuth(): void {
     localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
     localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+    storeChatbotToken(null);
     localStorage.removeItem(STORAGE_KEYS.USER_DATA);
+  },
+
+  /**
+   * Get the chatbot role token (if the backend issued one).
+   */
+  getChatbotToken(): string | null {
+    return localStorage.getItem(STORAGE_KEYS.CHATBOT_TOKEN);
   },
 
   /**
@@ -205,8 +224,12 @@ export const authService = {
    * Login with a token received from a Google OAuth redirect.
    * Stores the token and fetches the full user profile from /users/me.
    */
-  async loginWithToken(token: string): Promise<User> {
+  async loginWithToken(
+    token: string,
+    chatbotToken?: string | null,
+  ): Promise<User> {
     localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, token);
+    storeChatbotToken(chatbotToken);
     const { user } = await this.getCurrentUser();
     if (user) {
       localStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(user));

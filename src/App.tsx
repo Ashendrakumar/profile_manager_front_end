@@ -16,7 +16,11 @@ import {
   ToastProvider,
 } from "@/contexts";
 import { MainLayout } from "@/layouts";
-import { ErrorBoundary, TopProgressBar } from "@/common/components";
+import {
+  ChatbotWidget,
+  ErrorBoundary,
+  TopProgressBar,
+} from "@/common/components";
 import { routes } from "@/routes";
 import { setPageMetadata } from "@/utils/metadata";
 
@@ -80,6 +84,7 @@ const AppContent = () => {
         <CssBaseline />
         <BrowserRouter>
           <AuthProvider>
+            <ChatbotWidget />
             <ToastProvider>
               <MainLayout>
                 <Suspense fallback={<TopProgressBar />}>

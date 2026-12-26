@@ -4,3 +4,4 @@
  */
 
 export { useMetadata } from './useMetadata';
+export { useChatbotWidget } from './useChatbotWidget';

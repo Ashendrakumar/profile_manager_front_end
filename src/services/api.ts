@@ -95,7 +95,9 @@ apiClient.interceptors.response.use(
         // Clear stored tokens
         localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
         localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+        localStorage.removeItem(STORAGE_KEYS.CHATBOT_TOKEN);
         localStorage.removeItem(STORAGE_KEYS.USER_DATA);
+        window.AppChat?.setToken(null);
 
         // Redirect to login page
         // Only redirect if we're not already on the login page

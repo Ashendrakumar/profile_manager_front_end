@@ -23,6 +23,8 @@ import { HelperFunctions } from "@/utils/helpers";
 
 interface AuthContextType {
   user: User | null;
+  /** Token used only by the Profile Assistant chatbot. */
+  chatbotToken: string | null;
   isAuthenticated: boolean;
   isInitializing: boolean;
   isLoading: boolean;
@@ -33,7 +35,10 @@ interface AuthContextType {
   logout: () => Promise<void>;
   updateUser: (userData: User) => void;
   updateImage: (avatarUrl: string) => void;
-  loginWithToken: (token: string) => Promise<void>;
+  loginWithToken: (
+    token: string,
+    chatbotToken?: string | null,
+  ) => Promise<void>;
   error: string | null;
   clearError: () => void;
 }
@@ -50,6 +55,9 @@ interface AuthProviderProps {
  */
 export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [user, setUser] = useState<User | null>(null);
+  const [chatbotToken, setChatbotToken] = useState<string | null>(() =>
+    authService.getChatbotToken(),
+  );
   const [isInitializing, setIsInitializing] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,13 +80,16 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           } catch (refreshErr) {
             console.error("Failed to refresh user data:", refreshErr);
             authService.clearAuth();
+            setChatbotToken(null);
           }
         } else {
           authService.clearAuth();
+          setChatbotToken(null);
         }
       } catch (err) {
         console.error("Auth initialization error:", err);
         authService.clearAuth();
+        setChatbotToken(null);
       } finally {
         setIsInitializing(false);
         setIsLoading(false);
@@ -99,6 +110,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
         const response = await authService.login(credentials);
         if (response.user) {
+          setChatbotToken(response.chatbotToken ?? null);
           setUser(response.user);
           navigate(HelperFunctions.getLandingRoute(response.user.role), {
             replace: true,
@@ -159,6 +171,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
         const response = await authService.verifyOtp(email, otp);
         if (response.user) {
+          setChatbotToken(response.chatbotToken ?? null);
           setUser(response.user);
           navigate(HelperFunctions.getLandingRoute(response.user.role), {
             replace: true,
@@ -203,11 +216,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       setIsLoading(true);
       await authService.logout();
       setUser(null);
+      setChatbotToken(null);
       navigate(ROUTES.LOGIN, { replace: true });
     } catch (err) {
       console.error("Logout error:", err);
       setUser(null);
       authService.clearAuth();
+      setChatbotToken(null);
       navigate(ROUTES.LOGIN, { replace: true });
     } finally {
       setIsLoading(false);
@@ -240,11 +255,12 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
    * Stores token, fetches full user profile, and navigates to the app.
    */
   const loginWithToken = useCallback(
-    async (token: string) => {
+    async (token: string, chatbotToken?: string | null) => {
       try {
         setIsLoading(true);
         setError(null);
-        const user = await authService.loginWithToken(token);
+        const user = await authService.loginWithToken(token, chatbotToken);
+        setChatbotToken(authService.getChatbotToken());
         setUser(user);
         navigate(HelperFunctions.getLandingRoute(user.role), { replace: true });
       } catch (err) {
@@ -254,6 +270,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
             : "Google login failed. Please try again.";
         setError(errorMessage);
         authService.clearAuth();
+        setChatbotToken(null);
         navigate(ROUTES.LOGIN, { replace: true });
         throw err;
       } finally {
@@ -265,6 +282,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const value: AuthContextType = {
     user,
+    chatbotToken,
     isAuthenticated: !!user && authService.isAuthenticated(),
     isInitializing,
     isLoading,

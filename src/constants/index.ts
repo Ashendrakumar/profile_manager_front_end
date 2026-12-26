@@ -18,6 +18,7 @@ export const API_BASE_URL =
 export const STORAGE_KEYS = {
   AUTH_TOKEN: "auth_token",
   REFRESH_TOKEN: "refresh_token",
+  CHATBOT_TOKEN: "chatbotToken",
   USER_DATA: "user_data",
   PORTFOLIO_DATA: "portfolio_data",
   PORTFOLIO_ID: "portfolio_id",
