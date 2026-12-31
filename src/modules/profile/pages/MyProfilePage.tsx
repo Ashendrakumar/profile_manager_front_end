@@ -2,15 +2,14 @@
  * MyProfilePage — the single "My Profile" hub
  *
  * One page combining Profile Completion (progress ring, motivational message,
- * completed / to-complete section lists), Personal Details and Contact Details.
- * Data shows read-only; each section has an Edit button that opens the shared
- * SideDrawer form. Resumes are managed in their own drawer; only the primary
- * resume is surfaced on the page. Completion re-fetches after every save so the
- * ring stays in sync.
+ * completed / to-complete section lists) with every profile section: Personal
+ * Details, Contact Details, Resume, Education, Experience, Projects, Skills,
+ * Certifications and Portfolio. Each section is previewed read-only and edited
+ * in a side drawer without leaving the hub. Completion re-fetches after every
+ * change so the ring stays in sync.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   Box,
   Card,
@@ -39,47 +38,89 @@ import {
   RadioButtonUnchecked,
   ErrorOutline,
   Refresh,
+  School,
+  WorkOutline,
+  FolderOpen,
+  AutoAwesome,
+  Verified,
+  Public,
 } from "@mui/icons-material";
 import { useMetadata } from "@/hooks";
 import { useToast } from "@/contexts/toastContext";
-import { useAuth } from "@/contexts";
-import { ROUTES } from "@/constants";
+import { useAuth, usePreferences } from "@/contexts";
 import { HelperFunctions } from "@/utils/helpers";
+import { formatDate } from "@/utils";
 import { ResponsiveButton } from "@/common/components";
+import { SideDrawer } from "@/common/components/SideDrawer";
 import {
   profileService,
   type PersonalDetails,
   type ContactDetails,
   type ResumeItem,
   type ProfileCompletion,
+  type Education,
+  type Experience,
+  type Project,
+  type Skill,
+  type Certification,
 } from "../services/profileService";
 import { PersonalDetailsDrawer } from "../components/PersonalDetailsDrawer";
 import { ContactDetailsDrawer } from "../components/ContactDetailsDrawer";
 import { ResumeManagerDrawer } from "../components/ResumeManagerDrawer";
+import { PortfolioDrawer } from "../components/PortfolioDrawer";
+import { EducationSection } from "../components/EducationSection";
+import { ExperienceSection } from "../components/ExperienceSection";
+import { ProjectsSection } from "../components/ProjectsSection";
+import { SkillsSection } from "../components/SkillsSection";
+import { CertificationSection } from "../components/CertificationSection";
 
-// Section key → display label + where clicking should take the user.
-// Hash targets scroll to an on-page section; path targets navigate.
+// Section key → display label + on-page anchor. Every section is edited in a
+// side drawer on this page; anchors scroll the matching card into view.
 const SECTION_META: Record<string, { label: string; target: string }> = {
   personalDetails: { label: "Personal Details", target: "#section-personal" },
   profileImage: { label: "Profile Image", target: "#section-personal" },
   resume: { label: "Resume", target: "#section-personal" },
   contactDetails: { label: "Contact Details", target: "#section-contact" },
-  education: { label: "Education", target: ROUTES.EDUCATION },
-  experience: { label: "Experience", target: ROUTES.EXPERIENCE },
-  projects: { label: "Projects", target: ROUTES.PROJECTS },
-  skills: { label: "Skills", target: ROUTES.SKILLS },
-  certifications: { label: "Certifications", target: ROUTES.CERTIFICATIONS },
-  portfolio: { label: "Portfolio", target: ROUTES.PORTFOLIO },
+  education: { label: "Education", target: "#section-education" },
+  experience: { label: "Experience", target: "#section-experience" },
+  projects: { label: "Projects", target: "#section-projects" },
+  skills: { label: "Skills", target: "#section-skills" },
+  certifications: { label: "Certifications", target: "#section-certifications" },
+  portfolio: { label: "Portfolio", target: "#section-portfolio" },
+};
+
+// Completion API returns section labels in completedSections — map them back
+// to keys so they can resolve through SECTION_META.
+const SECTION_LABEL_TO_KEY: Record<string, string> = Object.fromEntries(
+  Object.entries(SECTION_META).map(([key, meta]) => [meta.label, key]),
+);
+
+// Section key → the drawer that edits it.
+const SECTION_DRAWERS: Record<string, DrawerName> = {
+  personalDetails: "personal",
+  profileImage: "personal",
+  resume: "resume",
+  contactDetails: "contact",
+  education: "education",
+  experience: "experience",
+  projects: "projects",
+  skills: "skills",
+  certifications: "certifications",
+  portfolio: "portfolio",
 };
 
 // "personalDetails" → "Personal Details"; passes through readable labels.
-const prettySection = (key: string) =>
-  SECTION_META[key]?.label ??
-  key
+const prettySection = (keyOrLabel: string) => {
+  const key = SECTION_META[keyOrLabel]
+    ? keyOrLabel
+    : SECTION_LABEL_TO_KEY[keyOrLabel];
+  if (key) return SECTION_META[key].label;
+  return keyOrLabel
     .replace(/([A-Z])/g, " $1")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^./, (c) => c.toUpperCase());
+};
 
 const getMotivation = (pct: number): { text: string; emoji: string } => {
   if (pct >= 100)
@@ -91,7 +132,19 @@ const getMotivation = (pct: number): { text: string; emoji: string } => {
   return { text: "Almost there — just a few sections left!", emoji: "🎯" };
 };
 
-type DrawerName = "personal" | "contact" | "resume" | null;
+type DrawerName =
+  | "personal"
+  | "contact"
+  | "resume"
+  | "education"
+  | "experience"
+  | "projects"
+  | "skills"
+  | "certifications"
+  | "portfolio"
+  | null;
+
+const PREVIEW_LIMIT = 4;
 
 // ── Small read-only presentational helpers ───────────────────────────────────
 const InfoRow = ({ label, value }: { label: string; value?: React.ReactNode }) => (
@@ -114,6 +167,63 @@ const InfoRow = ({ label, value }: { label: string; value?: React.ReactNode }) =
     )}
   </Box>
 );
+
+// Compact preview row for list sections (education, experience, projects, ...).
+const PreviewRow = ({
+  title,
+  subtitle,
+  meta,
+}: {
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  meta?: React.ReactNode;
+}) => (
+  <Box
+    sx={{
+      py: 1,
+      display: "flex",
+      alignItems: "baseline",
+      justifyContent: "space-between",
+      gap: 2,
+      borderBottom: "1px solid",
+      borderColor: "divider",
+      "&:last-of-type": { borderBottom: 0 },
+    }}
+  >
+    <Box sx={{ minWidth: 0 }}>
+      <Typography variant="body2" sx={{ fontWeight: 500 }}>
+        {title}
+      </Typography>
+      {subtitle && (
+        <Typography variant="caption" color="text.secondary" component="div">
+          {subtitle}
+        </Typography>
+      )}
+    </Box>
+    {meta && (
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        sx={{ whiteSpace: "nowrap", flexShrink: 0 }}
+      >
+        {meta}
+      </Typography>
+    )}
+  </Box>
+);
+
+const EmptyHint = ({ text }: { text: string }) => (
+  <Typography variant="body2" color="text.disabled" sx={{ fontStyle: "italic", py: 1 }}>
+    {text}
+  </Typography>
+);
+
+const MoreHint = ({ remaining }: { remaining: number }) =>
+  remaining > 0 ? (
+    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
+      +{remaining} more — open Edit to manage
+    </Typography>
+  ) : null;
 
 // A titled rail card with a count chip in its header. Static (no hover).
 const RailCard = ({
@@ -202,14 +312,20 @@ const ViewCard = ({
 
 const MyProfilePage = () => {
   const theme = useTheme();
-  const navigate = useNavigate();
   const { showError } = useToast();
   const { user } = useAuth();
+  // Re-render preview dates when the member's language/timezone/date format change.
+  usePreferences();
 
   const [personal, setPersonal] = useState<PersonalDetails | null>(null);
   const [contact, setContact] = useState<ContactDetails | null>(null);
   const [resumes, setResumes] = useState<ResumeItem[]>([]);
   const [completion, setCompletion] = useState<ProfileCompletion | null>(null);
+  const [education, setEducation] = useState<Education[]>([]);
+  const [experience, setExperience] = useState<Experience[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [skills, setSkills] = useState<Skill[]>([]);
+  const [certifications, setCertifications] = useState<Certification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -217,25 +333,37 @@ const MyProfilePage = () => {
 
   useMetadata({
     title: "My Profile - Profile Manager",
-    description: "Your completion, personal details, contact and resume in one place",
+    description: "Your completion, profile sections and resumes in one place",
   });
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const [p, c, r, comp] = await Promise.allSettled([
+    const [p, c, r, comp, ed, ex, pr, sk, ce] = await Promise.allSettled([
       profileService.getPersonalDetails(),
       profileService.getContactDetails(),
       profileService.getResumes(),
       profileService.getProfileCompletion(),
+      profileService.getEducation(),
+      profileService.getExperience(),
+      profileService.getProjects(),
+      profileService.getSkills(),
+      profileService.getCertifications(),
     ]);
 
     if (p.status === "fulfilled") setPersonal(p.value.personalDetails);
     if (c.status === "fulfilled") setContact(c.value.contactDetails);
     if (r.status === "fulfilled") setResumes(r.value.resumes ?? []);
     if (comp.status === "fulfilled") setCompletion(comp.value.profileCompletion);
+    if (ed.status === "fulfilled") setEducation(ed.value.education ?? []);
+    if (ex.status === "fulfilled") setExperience(ex.value.experience ?? []);
+    if (pr.status === "fulfilled") setProjects(pr.value.projects ?? []);
+    if (sk.status === "fulfilled") setSkills(sk.value.skills ?? []);
+    if (ce.status === "fulfilled") setCertifications(ce.value.certifications ?? []);
 
-    if ([p, c, r, comp].every((x) => x.status === "rejected")) {
+    if (
+      [p, c, r, comp, ed, ex, pr, sk, ce].every((x) => x.status === "rejected")
+    ) {
       const msg = "Failed to load your profile";
       setError(msg);
       showError(msg);
@@ -259,6 +387,27 @@ const MyProfilePage = () => {
     }
   }, []);
 
+  // Keep the hub card previews in sync after a section is edited in a drawer.
+  const refreshSections = useCallback(async () => {
+    const [ed, ex, pr, sk, ce] = await Promise.allSettled([
+      profileService.getEducation(),
+      profileService.getExperience(),
+      profileService.getProjects(),
+      profileService.getSkills(),
+      profileService.getCertifications(),
+    ]);
+    if (ed.status === "fulfilled") setEducation(ed.value.education ?? []);
+    if (ex.status === "fulfilled") setExperience(ex.value.experience ?? []);
+    if (pr.status === "fulfilled") setProjects(pr.value.projects ?? []);
+    if (sk.status === "fulfilled") setSkills(sk.value.skills ?? []);
+    if (ce.status === "fulfilled") setCertifications(ce.value.certifications ?? []);
+  }, []);
+
+  const handleSectionChanged = useCallback(() => {
+    refreshSections();
+    refreshCompletion();
+  }, [refreshSections, refreshCompletion]);
+
   // ── Derived display values ─────────────────────────────────────────────────
   const displayName =
     personal?.profileName ||
@@ -277,15 +426,22 @@ const MyProfilePage = () => {
     () => resumes.find((r) => r.isPrimary) ?? resumes[0],
     [resumes],
   );
+  const portfolioLink = user?.portfolio?.link || "";
+  const portfolioGenerated = Boolean(
+    user?.portfolio?.isGenerated && portfolioLink,
+  );
 
+  // Clicking a missing section scrolls its hub card into view and opens its
+  // side drawer so it can be completed without leaving the page.
   const goNext = (key: string) => {
     const target = SECTION_META[key]?.target;
-    if (!target) return;
-    if (target.startsWith("#")) {
-      document.querySelector(target)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    } else {
-      navigate(target);
+    if (target?.startsWith("#")) {
+      document
+        .querySelector(target)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+    const drawerName = SECTION_DRAWERS[key];
+    if (drawerName) setDrawer(drawerName);
   };
 
   // ── Loading / error ────────────────────────────────────────────────────────
@@ -384,7 +540,8 @@ const MyProfilePage = () => {
       <Box sx={{ mb: 3 }}>
         <Typography variant="h4">My Profile</Typography>
         <Typography variant="body2" color="text.secondary">
-          Your completion, personal details and contact — all in one place
+          Your completion and every profile section — edit in side drawers without
+          leaving this page
         </Typography>
       </Box>
 
@@ -781,6 +938,209 @@ const MyProfilePage = () => {
                 )}
               </Box>
             </ViewCard>
+
+            {/* Education */}
+            <ViewCard
+              id="section-education"
+              icon={<School />}
+              title="Education"
+              subtitle="Academic background"
+              onEdit={() => setDrawer("education")}
+            >
+              {education.length === 0 ? (
+                <EmptyHint text="No education entries yet — add your academic background." />
+              ) : (
+                <>
+                  {education.slice(0, PREVIEW_LIMIT).map((edu, index) => (
+                    <PreviewRow
+                      key={edu._id ?? index}
+                      title={edu.standard || "Education"}
+                      subtitle={[edu.institution, edu.university].filter(Boolean).join(" · ")}
+                      meta={edu.passingYear ? String(edu.passingYear) : undefined}
+                    />
+                  ))}
+                  <MoreHint remaining={education.length - PREVIEW_LIMIT} />
+                </>
+              )}
+            </ViewCard>
+
+            {/* Experience */}
+            <ViewCard
+              id="section-experience"
+              icon={<WorkOutline />}
+              title="Experience"
+              subtitle="Roles, responsibilities & linked projects"
+              onEdit={() => setDrawer("experience")}
+            >
+              {experience.length === 0 ? (
+                <EmptyHint text="No experience entries yet — add the roles you've worked in." />
+              ) : (
+                <>
+                  {experience.slice(0, PREVIEW_LIMIT).map((exp, index) => {
+                    const linked = exp.projects?.length ?? 0;
+                    return (
+                      <PreviewRow
+                        key={exp._id ?? index}
+                        title={exp.role || "Role"}
+                        subtitle={
+                          [
+                            exp.companyName,
+                            HelperFunctions.formatDateRange(
+                              exp.startDate,
+                              exp.endDate,
+                              exp.isCurrentlyWorking,
+                            ),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                        }
+                        meta={
+                          linked > 0
+                            ? `${linked} project${linked === 1 ? "" : "s"}`
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
+                  <MoreHint remaining={experience.length - PREVIEW_LIMIT} />
+                </>
+              )}
+            </ViewCard>
+
+            {/* Projects */}
+            <ViewCard
+              id="section-projects"
+              icon={<FolderOpen />}
+              title="Projects"
+              subtitle="Personal and professional work"
+              onEdit={() => setDrawer("projects")}
+            >
+              {projects.length === 0 ? (
+                <EmptyHint text="No projects yet — add projects to showcase your work." />
+              ) : (
+                <>
+                  {projects.slice(0, PREVIEW_LIMIT).map((project, index) => {
+                    const tech = project.technologies ?? [];
+                    return (
+                      <PreviewRow
+                        key={project._id ?? index}
+                        title={project.title || "Untitled project"}
+                        subtitle={[project.projectType, project.company].filter(Boolean).join(" · ")}
+                        meta={
+                          tech.length > 0
+                            ? `${tech.slice(0, 3).join(", ")}${tech.length > 3 ? ` +${tech.length - 3}` : ""}`
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
+                  <MoreHint remaining={projects.length - PREVIEW_LIMIT} />
+                </>
+              )}
+            </ViewCard>
+
+            {/* Skills */}
+            <ViewCard
+              id="section-skills"
+              icon={<AutoAwesome />}
+              title="Skills"
+              subtitle="Skills and expertise"
+              onEdit={() => setDrawer("skills")}
+            >
+              {skills.length === 0 ? (
+                <EmptyHint text="No skills yet — add skills or accept suggestions from your technologies and certifications." />
+              ) : (
+                <>
+                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ pt: 0.5 }}>
+                    {skills.slice(0, 12).map((skill, index) => (
+                      <Chip
+                        key={skill._id ?? index}
+                        label={skill.name}
+                        size="small"
+                        color="primary"
+                        variant="outlined"
+                      />
+                    ))}
+                  </Stack>
+                  {skills.length > 12 && (
+                    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.25 }}>
+                      +{skills.length - 12} more — open Edit to manage
+                    </Typography>
+                  )}
+                </>
+              )}
+            </ViewCard>
+
+            {/* Certifications */}
+            <ViewCard
+              id="section-certifications"
+              icon={<Verified />}
+              title="Certifications"
+              subtitle="Professional certifications"
+              onEdit={() => setDrawer("certifications")}
+            >
+              {certifications.length === 0 ? (
+                <EmptyHint text="No certifications yet — add credentials you've earned." />
+              ) : (
+                <>
+                  {certifications.slice(0, PREVIEW_LIMIT).map((cert, index) => (
+                    <PreviewRow
+                      key={cert._id ?? index}
+                      title={cert.title || "Certification"}
+                      subtitle={cert.issuer}
+                      meta={
+                        cert.expiryDate
+                          ? `${cert.isExpired ? "Expired" : "Expires"} ${formatDate(cert.expiryDate)}`
+                          : cert.issueDate
+                            ? `Issued ${formatDate(cert.issueDate)}`
+                            : undefined
+                      }
+                    />
+                  ))}
+                  <MoreHint remaining={certifications.length - PREVIEW_LIMIT} />
+                </>
+              )}
+            </ViewCard>
+
+            {/* Portfolio */}
+            <ViewCard
+              id="section-portfolio"
+              icon={<Public />}
+              title="Portfolio"
+              subtitle="Your public portfolio link and visibility"
+              onEdit={() => setDrawer("portfolio")}
+            >
+              {portfolioGenerated ? (
+                <>
+                  <InfoRow
+                    label="Status"
+                    value={
+                      <Chip label="Published" size="small" color="success" variant="outlined" />
+                    }
+                  />
+                  <InfoRow
+                    label="Link"
+                    value={
+                      <Box
+                        component="a"
+                        href={portfolioLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        sx={{ color: "primary.main", wordBreak: "break-all" }}
+                      >
+                        {portfolioLink}
+                      </Box>
+                    }
+                  />
+                </>
+              ) : (
+                <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
+                  {portfolioLink
+                    ? "A portfolio link exists but hasn't been published yet — open Edit to finish setting it up."
+                    : "No portfolio link yet. Open Edit to generate a shareable portfolio from your profile."}
+                </Typography>
+              )}
+            </ViewCard>
           </Stack>
         </Grid>
       </Grid>
@@ -795,6 +1155,7 @@ const MyProfilePage = () => {
           if (updated.resumes) setResumes(updated.resumes);
           refreshCompletion();
         }}
+        onImageUploaded={refreshCompletion}
       />
       <ContactDetailsDrawer
         open={drawer === "contact"}
@@ -813,6 +1174,62 @@ const MyProfilePage = () => {
           setResumes(list);
           refreshCompletion();
         }}
+      />
+
+      <SideDrawer
+        open={drawer === "education"}
+        onClose={() => setDrawer(null)}
+        title="Education"
+        subTitle="Add, edit or remove education entries"
+        width={620}
+      >
+        <EducationSection embedded onChange={handleSectionChanged} />
+      </SideDrawer>
+
+      <SideDrawer
+        open={drawer === "experience"}
+        onClose={() => setDrawer(null)}
+        title="Experience"
+        subTitle="Add, edit or remove work experience"
+        width={620}
+      >
+        <ExperienceSection embedded onChange={handleSectionChanged} />
+      </SideDrawer>
+
+      <SideDrawer
+        open={drawer === "projects"}
+        onClose={() => setDrawer(null)}
+        title="Projects"
+        subTitle="Add, edit or remove projects"
+        width={620}
+      >
+        <ProjectsSection embedded onChange={handleSectionChanged} />
+      </SideDrawer>
+
+      <SideDrawer
+        open={drawer === "skills"}
+        onClose={() => setDrawer(null)}
+        title="Skills"
+        subTitle="Add skills or accept suggestions from your profile"
+        width={620}
+      >
+        <SkillsSection embedded onChange={handleSectionChanged} />
+      </SideDrawer>
+
+      <SideDrawer
+        open={drawer === "certifications"}
+        onClose={() => setDrawer(null)}
+        title="Certifications"
+        subTitle="Add, edit or remove certifications"
+        width={620}
+      >
+        <CertificationSection embedded onChange={handleSectionChanged} />
+      </SideDrawer>
+
+      <PortfolioDrawer
+        open={drawer === "portfolio"}
+        onClose={() => setDrawer(null)}
+        onGenerated={refreshCompletion}
       />
     </>
   );

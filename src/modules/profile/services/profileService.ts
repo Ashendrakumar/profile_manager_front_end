@@ -153,6 +153,7 @@ export interface Experience {
   responsibilities: string[];
   technologiesUsed: string[];
   projects?: ExperienceProjectLink[];
+  manualProjectIds?: string[];
 }
 
 export interface CreateExperienceRequest {
@@ -164,7 +165,7 @@ export interface CreateExperienceRequest {
   isCurrentlyWorking?: boolean;
   responsibilities?: string[];
   technologiesUsed?: string[];
-  projects?: ExperienceProjectLink[];
+  projectIds?: string[];
 }
 
 export interface UpdateExperienceRequest {
@@ -176,7 +177,7 @@ export interface UpdateExperienceRequest {
   isCurrentlyWorking?: boolean;
   responsibilities?: string[];
   technologiesUsed?: string[];
-  projects?: ExperienceProjectLink[];
+  projectIds?: string[];
 }
 
 // ==================== Projects ====================
@@ -250,6 +251,15 @@ export interface UpdateSkillRequest {
   category?: string;
   level?: SkillLevel;
   yearsOfExperience?: number;
+}
+
+export interface SkillSuggestion {
+  name: string;
+  category: string;
+  level: SkillLevel;
+  source: "technology" | "certification";
+  sources: Array<"technology" | "certification">;
+  evidence: string[];
 }
 
 /**
@@ -438,6 +448,14 @@ export const profileService = {
   // Skills
   getSkills: async (): Promise<{ skills: Skill[] }> => {
     return apiService.get<{ skills: Skill[] }>("/profile/skills");
+  },
+
+  getSkillSuggestions: async (): Promise<{
+    suggestions: SkillSuggestion[];
+  }> => {
+    return apiService.get<{ suggestions: SkillSuggestion[] }>(
+      "/profile/skills/suggestions",
+    );
   },
 
   addSkill: async (

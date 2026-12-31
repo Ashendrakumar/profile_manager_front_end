@@ -80,7 +80,7 @@ export const experienceSchema = z
     isCurrentlyWorking: z.boolean().default(false),
     responsibilities: z.array(z.string()),
     technologiesUsed: z.array(z.string()),
-    projects: z.array(z.string()).optional(),
+    projectIds: z.array(z.string()).optional(),
   })
   .refine(
     (data) => {

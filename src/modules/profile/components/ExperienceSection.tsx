@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect, useMemo } from "react";
-import { Box, Grid } from "@mui/material";
+import { Box, Chip, Grid, Typography } from "@mui/material";
 import {
   Add,
   Edit,
@@ -14,6 +14,7 @@ import {
   FolderOutlined,
 } from "@mui/icons-material";
 import { useToast } from "@/contexts/toastContext";
+import { usePreferences } from "@/contexts";
 import { profileService, type Experience } from "../services/profileService";
 import {
   ConfirmDialog,
@@ -27,8 +28,20 @@ import {
 import { ExperienceForm } from "./ExperienceForm";
 import { HelperFunctions } from "@/utils/helpers";
 
-export const ExperienceSection = () => {
+interface ExperienceSectionProps {
+  /** Render without the page header so the section can live inside a drawer. */
+  embedded?: boolean;
+  /** Called after any create/update/delete so parents can refresh completion. */
+  onChange?: () => void;
+}
+
+export const ExperienceSection = ({
+  embedded = false,
+  onChange,
+}: ExperienceSectionProps = {}) => {
   const { showSuccess, showError } = useToast();
+  // Subscribe so timeline chips re-render when language/timezone change.
+  usePreferences();
   const [experience, setExperience] = useState<Experience[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   const [selectedExperience, setSelectedExperience] =
@@ -85,6 +98,7 @@ export const ExperienceSection = () => {
       setFormOpen(false);
       setSelectedExperience(null);
       await fetchExperience();
+      onChange?.();
     } catch (err) {
       showError(
         err instanceof Error ? err.message : "Failed to save experience",
@@ -104,6 +118,7 @@ export const ExperienceSection = () => {
       setDeleteDialogOpen(false);
       setExperienceToDelete(null);
       await fetchExperience();
+      onChange?.();
     } catch (err) {
       showError(
         err instanceof Error ? err.message : "Failed to delete experience",
@@ -124,16 +139,40 @@ export const ExperienceSection = () => {
 
   return (
     <Box>
-      <PageHeader
-        title="Experience"
-        subtitle="Manage your work experience"
-        count={experience.length}
-        action={
-          <ResponsiveButton collapseBreakpoint="sm" icon={<Add />} onClick={handleAdd}>
+      {!embedded && (
+        <PageHeader
+          title="Experience"
+          subtitle="Manage your work experience"
+          count={experience.length}
+          action={
+            <ResponsiveButton collapseBreakpoint="sm" icon={<Add />} onClick={handleAdd}>
+              Add Experience
+            </ResponsiveButton>
+          }
+        />
+      )}
+      {embedded && (
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            mb: 2.5,
+          }}
+        >
+          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+            {experience.length} {experience.length === 1 ? "role" : "roles"}
+          </Typography>
+          <ResponsiveButton
+            collapseBreakpoint="sm"
+            icon={<Add />}
+            onClick={handleAdd}
+            size="small"
+          >
             Add Experience
           </ResponsiveButton>
-        }
-      />
+        </Box>
+      )}
 
       {loading ? (
         <SkeletonLoader
@@ -224,6 +263,27 @@ export const ExperienceSection = () => {
                       }}
                       dangerouslySetInnerHTML={{ __html: exp.roleDescription }}
                     />
+                  )}
+                  {exp.projects && exp.projects.length > 0 && (
+                    <Box
+                      sx={{
+                        mt: 1.5,
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        gap: 0.75,
+                      }}
+                    >
+                      <FolderOutlined sx={{ fontSize: 16, color: "text.secondary" }} />
+                      {exp.projects.map((project) => (
+                        <Chip
+                          key={project.projectId}
+                          size="small"
+                          variant="outlined"
+                          label={project.title}
+                        />
+                      ))}
+                    </Box>
                   )}
                 </EntityCard>
               </Grid>

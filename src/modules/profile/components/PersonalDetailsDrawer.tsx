@@ -24,6 +24,8 @@ interface Props {
   onClose: () => void;
   personalDetails: PersonalDetails | null;
   onSaved: (updated: PersonalDetails) => void;
+  /** Called after the profile photo is uploaded so parents can refresh completion. */
+  onImageUploaded?: () => void;
 }
 
 export const PersonalDetailsDrawer = ({
@@ -31,6 +33,7 @@ export const PersonalDetailsDrawer = ({
   onClose,
   personalDetails,
   onSaved,
+  onImageUploaded,
 }: Props) => {
   const { showSuccess, showError } = useToast();
   const { user, updateImage } = useAuth();
@@ -93,7 +96,10 @@ export const PersonalDetailsDrawer = ({
     >
       <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
         <ProfileImageUpload
-          onSuccess={(img) => updateImage(img)}
+          onSuccess={(img) => {
+            updateImage(img);
+            onImageUploaded?.();
+          }}
           initialImage={user?.avatarUrl}
           initialFileName={personalDetails?.firstName}
           label={user?.avatarUrl ? "Change photo" : "Upload photo"}

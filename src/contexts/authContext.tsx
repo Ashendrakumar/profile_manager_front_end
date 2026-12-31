@@ -38,6 +38,7 @@ interface AuthContextType {
   loginWithToken: (
     token: string,
     chatbotToken?: string | null,
+    refreshToken?: string | null,
   ) => Promise<void>;
   error: string | null;
   clearError: () => void;
@@ -255,11 +256,19 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
    * Stores token, fetches full user profile, and navigates to the app.
    */
   const loginWithToken = useCallback(
-    async (token: string, chatbotToken?: string | null) => {
+    async (
+      token: string,
+      chatbotToken?: string | null,
+      refreshToken?: string | null,
+    ) => {
       try {
         setIsLoading(true);
         setError(null);
-        const user = await authService.loginWithToken(token, chatbotToken);
+        const user = await authService.loginWithToken(
+          token,
+          chatbotToken,
+          refreshToken,
+        );
         setChatbotToken(authService.getChatbotToken());
         setUser(user);
         navigate(HelperFunctions.getLandingRoute(user.role), { replace: true });

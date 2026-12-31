@@ -11,6 +11,8 @@ import {
   type EntityCardChip,
 } from "@/common/components";
 import type { DocumentItem } from "../types";
+import { formatDate } from "@/utils";
+import { usePreferences } from "@/contexts";
 
 interface DocumentCardProps {
   document: DocumentItem;
@@ -25,6 +27,8 @@ const formatFileSize = (bytes?: number) => {
 };
 
 export const DocumentCard = ({ document, actions }: DocumentCardProps) => {
+  // Re-render date labels when the member's language/timezone/date format change.
+  usePreferences();
   const isImage = document.fileType.startsWith("image/");
   const isPdf = document.fileType.includes("pdf");
 
@@ -76,7 +80,7 @@ export const DocumentCard = ({ document, actions }: DocumentCardProps) => {
 
   const chips: EntityCardChip[] = [
     {
-      label: new Date(document.uploadedAt).toLocaleDateString(),
+      label: formatDate(document.uploadedAt),
       color: "default",
     },
   ];

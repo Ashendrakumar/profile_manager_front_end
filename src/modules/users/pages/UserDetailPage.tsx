@@ -51,6 +51,8 @@ import type { UserDetail } from "../services/userService";
 import { API_BASE_URL } from "@/constants";
 import { SkeletonLoader, ResponsiveButton } from "@/common/components";
 import { HelperFunctions } from "@/utils/helpers";
+import { formatDate } from "@/utils";
+import { usePreferences } from "@/contexts";
 
 // Design-system tag color for skills (see ui-design-system: "Violet (tags)").
 const VIOLET = "#7c5cff";
@@ -136,18 +138,12 @@ const toAbsoluteUrl = (path?: string): string | undefined => {
   return `${host}${path.startsWith("/") ? "" : "/"}${path}`;
 };
 
-const formatDate = (value?: string): string => {
-  if (!value) return "";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? ""
-    : date.toLocaleDateString(undefined, { year: "numeric", month: "short" });
-};
-
 const UserDetailPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const theme = useTheme();
+  // Re-render dates when the member's language/timezone/date format change.
+  usePreferences();
   const [user, setUser] = useState<UserDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

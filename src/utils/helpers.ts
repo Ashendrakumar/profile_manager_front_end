@@ -1,4 +1,5 @@
 import { ROUTES, ROLES } from "@/constants";
+import { formatMonthYear as formatMonthYearWithPreferences } from "./preferences";
 
 /**
  * Normalises the assorted shapes a stored date arrives in (ISO string, Date, a
@@ -76,15 +77,12 @@ export const HelperFunctions = {
     });
   },
 
-  /** "Mar 2025" — compact, locale-independent month label for timeline chips. */
+  /**
+   * "Mar 2025" — compact month label for timeline chips, formatted with the
+   * member's language and timezone preferences.
+   */
   formatMonthYear(date?: string | Date | null): string {
-    if (!date) return "";
-    const parsed = new Date(date);
-    if (Number.isNaN(parsed.getTime())) return "";
-    return parsed.toLocaleDateString("en-US", {
-      month: "short",
-      year: "numeric",
-    });
+    return formatMonthYearWithPreferences(date);
   },
 
   /**

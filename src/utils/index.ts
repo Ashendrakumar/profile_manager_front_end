@@ -3,31 +3,25 @@
  * Common utility functions used across the application
  */
 
-/**
- * Formats a date to a readable string
- */
-export const formatDate = (date: Date | string): string => {
-  const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-};
+import {
+  formatDate as formatDateWithPreferences,
+  formatDateTime as formatDateTimeWithPreferences,
+} from './preferences';
 
 /**
- * Formats a date and time to a readable string
+ * Formats a date using the member's language, timezone and date format
+ * preferences (see contexts/preferencesContext).
  */
-export const formatDateTime = (date: Date | string): string => {
-  const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
+export const formatDate = (
+  date: Date | string | null | undefined,
+): string => formatDateWithPreferences(date);
+
+/**
+ * Formats a date and time using the member's preferences
+ */
+export const formatDateTime = (
+  date: Date | string | null | undefined,
+): string => formatDateTimeWithPreferences(date);
 
 /**
  * Debounce function to limit function calls

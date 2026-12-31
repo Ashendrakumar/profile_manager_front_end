@@ -47,7 +47,8 @@ import {
 } from "recharts";
 import dayjs from "dayjs";
 import { useMetadata } from "@/hooks";
-import { useToast } from "@/contexts";
+import { usePreferences, useToast } from "@/contexts";
+import { formatDate } from "@/utils";
 import { userService } from "@/modules/users/services/userService";
 import { HelperFunctions } from "@/utils/helpers";
 import { StatCard } from "../components/StatCard";
@@ -154,6 +155,8 @@ const completionChipColor = (
 const HomePage = () => {
   const theme = useTheme();
   const { showError } = useToast();
+  // Re-render "Joined" dates when the member's date preferences change.
+  usePreferences();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -526,7 +529,7 @@ const HomePage = () => {
                         </Typography>
                         <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block" }}>
                           {m.createdAt
-                            ? `Joined ${dayjs(m.createdAt).format("MMM D, YYYY")}`
+                            ? `Joined ${formatDate(m.createdAt)}`
                             : m.email}
                         </Typography>
                       </Box>

@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect } from "react";
-import { Box, Grid, Chip, Link } from "@mui/material";
+import { Box, Grid, Chip, Link, Typography } from "@mui/material";
 import {
   Add,
   Edit,
@@ -28,7 +28,17 @@ import { ProjectForm } from "./ProjectForm";
 import { ProjectDetails } from "./ProjectDetails";
 import { HelperFunctions } from "@/utils/helpers";
 
-export const ProjectsSection = () => {
+interface ProjectsSectionProps {
+  /** Render without the page header so the section can live inside a drawer. */
+  embedded?: boolean;
+  /** Called after any create/update/delete so parents can refresh completion. */
+  onChange?: () => void;
+}
+
+export const ProjectsSection = ({
+  embedded = false,
+  onChange,
+}: ProjectsSectionProps = {}) => {
   const { showSuccess, showError } = useToast();
   const [projects, setProjects] = useState<Project[]>([]);
   const [formOpen, setFormOpen] = useState(false);
@@ -91,6 +101,7 @@ export const ProjectsSection = () => {
       setFormOpen(false);
       setSelectedProject(null);
       await fetchProjects();
+      onChange?.();
     } catch (err) {
       showError(err instanceof Error ? err.message : "Failed to save project");
     } finally {
@@ -108,6 +119,7 @@ export const ProjectsSection = () => {
       setDeleteDialogOpen(false);
       setProjectToDelete(null);
       await fetchProjects();
+      onChange?.();
     } catch (err) {
       showError(
         err instanceof Error ? err.message : "Failed to delete project",
@@ -119,16 +131,40 @@ export const ProjectsSection = () => {
 
   return (
     <Box>
-      <PageHeader
-        title="Projects"
-        subtitle="Showcase your projects and work"
-        count={projects.length}
-        action={
-          <ResponsiveButton collapseBreakpoint="sm" icon={<Add />} onClick={handleAdd}>
+      {!embedded && (
+        <PageHeader
+          title="Projects"
+          subtitle="Showcase your projects and work"
+          count={projects.length}
+          action={
+            <ResponsiveButton collapseBreakpoint="sm" icon={<Add />} onClick={handleAdd}>
+              Add Project
+            </ResponsiveButton>
+          }
+        />
+      )}
+      {embedded && (
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            mb: 2.5,
+          }}
+        >
+          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+            {projects.length} {projects.length === 1 ? "project" : "projects"}
+          </Typography>
+          <ResponsiveButton
+            collapseBreakpoint="sm"
+            icon={<Add />}
+            onClick={handleAdd}
+            size="small"
+          >
             Add Project
           </ResponsiveButton>
-        }
-      />
+        </Box>
+      )}
 
       {loading && (
         <SkeletonLoader

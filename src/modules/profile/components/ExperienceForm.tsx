@@ -3,18 +3,24 @@
  * Form for creating and editing experience entries
  */
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
+  Autocomplete,
   Box,
   Checkbox,
   FormControlLabel,
+  TextField,
   Typography,
   IconButton,
 } from "@mui/material";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { experienceSchema } from "../utils/validation";
-import type { Experience } from "../services/profileService";
+import {
+  profileService,
+  type Experience,
+  type Project,
+} from "../services/profileService";
 import { Add, Remove } from "@mui/icons-material";
 import { DatePicker } from "@mui/x-date-pickers";
 import dayjs from "dayjs";
@@ -32,6 +38,7 @@ type ExperienceFormData = {
   isCurrentlyWorking?: boolean;
   responsibilities: string[];
   technologiesUsed: string[];
+  projectIds?: string[];
 };
 
 interface ExperienceFormProps {
@@ -67,10 +74,35 @@ export const ExperienceForm = ({
       isCurrentlyWorking: false,
       responsibilities: [],
       technologiesUsed: [],
+      projectIds: [],
     },
   });
 
   const isCurrentlyWorking = watch("isCurrentlyWorking");
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+
+  // Load the member's project library whenever the drawer opens so projects
+  // can be linked to this role.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setProjectsLoading(true);
+    profileService
+      .getProjects()
+      .then((res) => {
+        if (!cancelled) setProjects(res.projects || []);
+      })
+      .catch(() => {
+        if (!cancelled) setProjects([]);
+      })
+      .finally(() => {
+        if (!cancelled) setProjectsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   const {
     fields: responsibilityFields,
@@ -104,6 +136,7 @@ export const ExperienceForm = ({
         isCurrentlyWorking: experience.isCurrentlyWorking || false,
         responsibilities: experience.responsibilities || [],
         technologiesUsed: experience.technologiesUsed || [],
+        projectIds: experience.manualProjectIds ?? [],
       });
     } else {
       reset({
@@ -116,6 +149,7 @@ export const ExperienceForm = ({
         isCurrentlyWorking: false,
         responsibilities: [],
         technologiesUsed: [],
+        projectIds: [],
       });
     }
   }, [experience, reset, open]);
@@ -334,6 +368,45 @@ export const ExperienceForm = ({
             </Box>
           ))}
         </Box>
+        <Controller
+          control={control}
+          name="projectIds"
+          render={({ field }) => (
+            <Autocomplete
+              multiple
+              options={projects}
+              loading={projectsLoading}
+              disabled={loading}
+              value={projects.filter((project) =>
+                (field.value || []).includes(project._id || ""),
+              )}
+              getOptionLabel={(option) => option.title || "Untitled project"}
+              isOptionEqualToValue={(option, value) =>
+                option._id === value._id
+              }
+              onChange={(_, selected) =>
+                field.onChange(
+                  selected
+                    .map((project) => project._id)
+                    .filter((id): id is string => Boolean(id)),
+                )
+              }
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Linked projects"
+                  placeholder="Select projects"
+                  size="small"
+                  helperText={
+                    projects.length === 0 && !projectsLoading
+                      ? "No projects yet — add projects in the Projects section to link them here."
+                      : "Link projects from your library to this role. Same-company Professional projects link automatically."
+                  }
+                />
+              )}
+            />
+          )}
+        />
       </Box>
     </SideDrawer>
   );

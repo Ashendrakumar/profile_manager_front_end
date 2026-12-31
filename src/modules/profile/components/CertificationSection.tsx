@@ -23,9 +23,23 @@ import {
 } from "@/common/components";
 import { CertificationForm } from "./CertificationForm";
 import { HelperFunctions } from "@/utils/helpers";
+import { formatDate } from "@/utils";
+import { usePreferences } from "@/contexts";
 
-export const CertificationSection = () => {
+interface CertificationSectionProps {
+  /** Render without the page header so the section can live inside a drawer. */
+  embedded?: boolean;
+  /** Called after any create/update/delete so parents can refresh completion. */
+  onChange?: () => void;
+}
+
+export const CertificationSection = ({
+  embedded = false,
+  onChange,
+}: CertificationSectionProps = {}) => {
   const { showSuccess, showError } = useToast();
+  // Re-render date labels when the member's date format changes.
+  usePreferences();
   const [certifications, setCertifications] = useState<Certification[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   const [selectedCertification, setSelectedCertification] =
@@ -90,6 +104,7 @@ export const CertificationSection = () => {
 
       setFormOpen(false);
       setSelectedCertification(null);
+      onChange?.();
       showSuccess(
         selectedCertification?._id
           ? "Certification updated successfully"
@@ -116,6 +131,7 @@ export const CertificationSection = () => {
       showSuccess("Certification deleted successfully");
       setDeleteDialogOpen(false);
       setCertificationToDelete(null);
+      onChange?.();
     } catch (err) {
       showError(
         err instanceof Error ? err.message : "Failed to delete certification",
@@ -136,16 +152,41 @@ export const CertificationSection = () => {
 
   return (
     <Box>
-      <PageHeader
-        title="Certifications"
-        subtitle="Manage your professional certifications"
-        count={certifications.length}
-        action={
-          <ResponsiveButton collapseBreakpoint="sm" icon={<Add />} onClick={handleAdd}>
+      {!embedded && (
+        <PageHeader
+          title="Certifications"
+          subtitle="Manage your professional certifications"
+          count={certifications.length}
+          action={
+            <ResponsiveButton collapseBreakpoint="sm" icon={<Add />} onClick={handleAdd}>
+              Add Certification
+            </ResponsiveButton>
+          }
+        />
+      )}
+      {embedded && (
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            mb: 2.5,
+          }}
+        >
+          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+            {certifications.length}{" "}
+            {certifications.length === 1 ? "certification" : "certifications"}
+          </Typography>
+          <ResponsiveButton
+            collapseBreakpoint="sm"
+            icon={<Add />}
+            onClick={handleAdd}
+            size="small"
+          >
             Add Certification
           </ResponsiveButton>
-        }
-      />
+        </Box>
+      )}
 
       {loading && (
         <SkeletonLoader count={3} minItemWidth={320} gap={3} lines={2} />
@@ -169,13 +210,14 @@ export const CertificationSection = () => {
           {sortedCertifications.map((certification) => {
             const chips: EntityCardChip[] = [];
             if (certification.issueDate) {
-              chips.push({ label: `Issued: ${certification.issueDate}` });
+              chips.push({ label: `Issued: ${formatDate(certification.issueDate)}` });
             }
             if (certification.expiryDate) {
+              const expiry = formatDate(certification.expiryDate);
               chips.push(
                 certification.isExpired
-                  ? { label: `Expired: ${certification.expiryDate}`, color: "error" }
-                  : { label: `Expires: ${certification.expiryDate}` },
+                  ? { label: `Expired: ${expiry}`, color: "error" }
+                  : { label: `Expires: ${expiry}` },
               );
             }
             if (certification.credentialId) {

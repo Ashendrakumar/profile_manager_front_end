@@ -10,6 +10,8 @@ type SideDrawerProps = {
   subTitle?: string;
   footerActionClick?: () => void;
   footerActionName?: string;
+  /** Width on desktop (>= sm). Defaults to 420. */
+  width?: number;
   children: React.ReactNode;
 };
 export const SideDrawer = ({
@@ -20,6 +22,7 @@ export const SideDrawer = ({
   subTitle,
   footerActionClick,
   footerActionName,
+  width = 420,
   children,
 }: SideDrawerProps) => {
   const isHeader = useMemo(() => {
@@ -35,7 +38,7 @@ export const SideDrawer = ({
       PaperProps={{
         sx: {
           borderRadius: 0,
-          width: { xs: "100%", sm: 420 },
+          width: { xs: "100%", sm: width },
           display: "flex",
           flexDirection: "column",
           bgcolor: "background.paper",

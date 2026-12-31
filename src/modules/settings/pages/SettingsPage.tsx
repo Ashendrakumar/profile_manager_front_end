@@ -26,7 +26,7 @@ import {
   VisibilityOutlined,
 } from "@mui/icons-material";
 import { useToast } from "@/contexts/toastContext";
-import { useThemeMode } from "@/contexts/themeContext";
+import { usePreferences } from "@/contexts";
 import {
   ConfirmDialog,
   PageHeader,
@@ -118,13 +118,6 @@ const getTimezoneOptions = (): SelectOption[] => {
   return unique.map((zone) => ({ label: zone, value: zone }));
 };
 
-const resolveThemeMode = (theme: ThemePreference) => {
-  if (theme !== "system") return theme;
-  return globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
-};
-
 const SettingsCard = ({
   icon,
   title,
@@ -185,7 +178,9 @@ const SwitchRow = ({
 
 const SettingsPage = () => {
   const { showSuccess, showError } = useToast();
-  const { setMode } = useThemeMode();
+  // PreferencesContext applies theme, language, timezone and date format
+  // across the app whenever saved settings change.
+  const { applySettings, updatePreferences } = usePreferences();
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [resetOpen, setResetOpen] = useState(false);
@@ -198,6 +193,7 @@ const SettingsPage = () => {
       try {
         const response = await settingsService.getSettings();
         setSettings(response.settings);
+        applySettings(response.settings);
       } catch (err) {
         showError(
           (err as { message?: string })?.message || "Failed to load settings",
@@ -221,15 +217,23 @@ const SettingsPage = () => {
       ...settings,
       [section]: { ...settings[section], [field]: value },
     });
+    // Apply the optimistic value immediately so theme/date changes preview live.
+    if (section === "preferences") {
+      updatePreferences({ [field]: value } as Partial<
+        UserSettings["preferences"]
+      >);
+    }
 
     try {
       const response = await settingsService.updateSettings({
         [section]: { [field]: value },
       });
       setSettings(response.settings);
+      applySettings(response.settings);
       showSuccess("Settings saved");
     } catch (err) {
       setSettings(previous);
+      applySettings(previous);
       showError(
         (err as { message?: string })?.message || "Failed to save settings",
       );
@@ -237,7 +241,6 @@ const SettingsPage = () => {
   };
 
   const handleThemeChange = (theme: ThemePreference) => {
-    setMode(resolveThemeMode(theme));
     saveSetting("preferences", "theme", theme);
   };
 
@@ -246,7 +249,7 @@ const SettingsPage = () => {
       setResetting(true);
       const response = await settingsService.resetSettings();
       setSettings(response.settings);
-      setMode(resolveThemeMode(response.settings.preferences.theme));
+      applySettings(response.settings);
       showSuccess("Settings reset to defaults");
       setResetOpen(false);
     } catch (err) {

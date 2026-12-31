@@ -155,8 +155,12 @@ export const authService = {
    * Logout user
    */
   async logout(): Promise<void> {
+    const refreshToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
     try {
-      await apiService.post("/users/logout");
+      await apiService.post(
+        "/users/logout",
+        refreshToken ? { refreshToken } : undefined,
+      );
     } catch (error) {
       console.error("Logout error:", error);
     } finally {
@@ -221,14 +225,21 @@ export const authService = {
   },
 
   /**
-   * Login with a token received from a Google OAuth redirect.
-   * Stores the token and fetches the full user profile from /users/me.
+   * Login with tokens received from a Google OAuth redirect.
+   * Stores the access/refresh/chatbot tokens and fetches the full user profile
+   * from /users/me.
    */
   async loginWithToken(
     token: string,
     chatbotToken?: string | null,
+    refreshToken?: string | null,
   ): Promise<User> {
     localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, token);
+    if (refreshToken) {
+      localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+    }
     storeChatbotToken(chatbotToken);
     const { user } = await this.getCurrentUser();
     if (user) {

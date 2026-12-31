@@ -64,9 +64,67 @@ apiClient.interceptors.request.use(
   },
 );
 
+// Auth endpoints that must never trigger a refresh-and-retry loop.
+const AUTH_ENDPOINTS = [
+  "/users/login",
+  "/users/register",
+  "/users/refresh",
+  "/users/verify-otp",
+  "/users/resend-otp",
+  "/users/logout",
+];
+
+const isAuthEndpoint = (url?: string): boolean =>
+  !!url && AUTH_ENDPOINTS.some((path) => url.includes(path));
+
+const clearStoredAuth = () => {
+  localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
+  localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+  localStorage.removeItem(STORAGE_KEYS.CHATBOT_TOKEN);
+  localStorage.removeItem(STORAGE_KEYS.USER_DATA);
+  window.AppChat?.setToken(null);
+};
+
+/** Refresh the access token using the stored refresh token. Resolves to the new access token or null. */
+const requestNewAccessToken = async (): Promise<string | null> => {
+  const refreshToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+  if (!refreshToken) return null;
+  try {
+    // Raw axios call so a failing refresh never re-enters the interceptors.
+    const { data } = await axios.post<{
+      accessToken?: string;
+      refreshToken?: string;
+      chatbotToken?: string;
+      user?: unknown;
+    }>(`${API_BASE_URL}/users/refresh`, { refreshToken });
+
+    if (!data?.accessToken) return null;
+    localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, data.accessToken);
+    if (data.refreshToken) {
+      localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, data.refreshToken);
+    }
+    if (data.chatbotToken) {
+      localStorage.setItem(STORAGE_KEYS.CHATBOT_TOKEN, data.chatbotToken);
+      window.AppChat?.setToken(data.chatbotToken);
+    }
+    if (data.user) {
+      localStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(data.user));
+    }
+    return data.accessToken;
+  } catch {
+    return null;
+  }
+};
+
+// Single-flight refresh: concurrent 401s share one refresh request.
+let refreshInFlight: Promise<string | null> | null = null;
+
 /**
  * Response Interceptor
- * Handles global error responses (401, 403, 500, etc.)
+ * Handles global error responses (401, 403, 500, etc.).
+ * On a 401 it first tries to refresh the access token once, then retries the
+ * original request; if that fails the session is cleared and the user is sent
+ * to the login page.
  */
 apiClient.interceptors.response.use(
   (response: AxiosResponse) => {
@@ -79,25 +137,49 @@ apiClient.interceptors.response.use(
     }
     return response;
   },
-  (error: AxiosError) => {
+  async (error: AxiosError) => {
     // Handle response error
     const status = error.response?.status;
+    const originalRequest = error.config as
+      | (InternalAxiosRequestConfig & { _retry?: boolean })
+      | undefined;
     let errorMessage =
       (error.response?.data as { message?: string })?.message || error.message;
+
+    if (
+      status === HTTP_STATUS.UNAUTHORIZED &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isAuthEndpoint(originalRequest.url) &&
+      localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN)
+    ) {
+      originalRequest._retry = true;
+      try {
+        if (!refreshInFlight) {
+          refreshInFlight = requestNewAccessToken().finally(() => {
+            refreshInFlight = null;
+          });
+        }
+        const newAccessToken = await refreshInFlight;
+        if (newAccessToken) {
+          if (originalRequest.headers) {
+            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+          }
+          return apiClient(originalRequest);
+        }
+      } catch {
+        // fall through to the unauthorized handling below
+      }
+      errorMessage = "Session expired. Please login again.";
+    }
+
     switch (status) {
       case HTTP_STATUS.UNAUTHORIZED:
         // Handle 401 Unauthorized - Token expired or invalid
         console.error("[API Error] Unauthorized - Token may be expired");
 
-        // Show toast notification
-        // toastService.error('Session expired. Please login again.');
-
         // Clear stored tokens
-        localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
-        localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
-        localStorage.removeItem(STORAGE_KEYS.CHATBOT_TOKEN);
-        localStorage.removeItem(STORAGE_KEYS.USER_DATA);
-        window.AppChat?.setToken(null);
+        clearStoredAuth();
 
         // Redirect to login page
         // Only redirect if we're not already on the login page

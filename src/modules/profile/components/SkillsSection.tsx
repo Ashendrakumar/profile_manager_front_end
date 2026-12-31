@@ -4,10 +4,14 @@
  */
 
 import { useState, useEffect } from "react";
-import { Box } from "@mui/material";
-import { Add, Edit, Delete, Code } from "@mui/icons-material";
+import { Box, Chip, Typography } from "@mui/material";
+import { Add, Edit, Delete, Code, AutoAwesome } from "@mui/icons-material";
 import { useToast } from "@/contexts/toastContext";
-import { profileService, type Skill } from "../services/profileService";
+import {
+  profileService,
+  type Skill,
+  type SkillSuggestion,
+} from "../services/profileService";
 import {
   ConfirmDialog,
   SkeletonLoader,
@@ -20,9 +24,21 @@ import { SkillForm } from "./SkillForm";
 import { SkillTile } from "./SkillTile";
 import { HelperFunctions } from "@/utils/helpers";
 
-export const SkillsSection = () => {
+interface SkillsSectionProps {
+  /** Render without the page header so the section can live inside a drawer. */
+  embedded?: boolean;
+  /** Called after any create/update/delete so parents can refresh completion. */
+  onChange?: () => void;
+}
+
+export const SkillsSection = ({
+  embedded = false,
+  onChange,
+}: SkillsSectionProps = {}) => {
   const { showSuccess, showError } = useToast();
   const [skills, setSkills] = useState<Skill[]>([]);
+  const [suggestions, setSuggestions] = useState<SkillSuggestion[]>([]);
+  const [addingSuggestion, setAddingSuggestion] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [selectedSkill, setSelectedSkill] = useState<Skill | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -32,6 +48,7 @@ export const SkillsSection = () => {
 
   useEffect(() => {
     fetchSkills();
+    fetchSuggestions();
   }, []);
 
   const fetchSkills = async () => {
@@ -43,6 +60,40 @@ export const SkillsSection = () => {
       showError(err instanceof Error ? err.message : "Failed to fetch skills");
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Suggestions come from technologies on experience/projects and from
+  // certifications. Failures here are non-fatal — the skills list still works.
+  const fetchSuggestions = async () => {
+    try {
+      const response = await profileService.getSkillSuggestions();
+      setSuggestions(response.suggestions || []);
+    } catch {
+      setSuggestions([]);
+    }
+  };
+
+  const handleAcceptSuggestion = async (suggestion: SkillSuggestion) => {
+    try {
+      setAddingSuggestion(suggestion.name);
+      await profileService.addSkill({
+        name: suggestion.name,
+        category: suggestion.category,
+        level: suggestion.level,
+      });
+      showSuccess(`${suggestion.name} added to your skills`);
+      setSuggestions((items) =>
+        items.filter((item) => item.name !== suggestion.name),
+      );
+      await fetchSkills();
+      onChange?.();
+    } catch (err) {
+      showError(
+        err instanceof Error ? err.message : "Failed to add suggested skill",
+      );
+    } finally {
+      setAddingSuggestion(null);
     }
   };
 
@@ -74,6 +125,8 @@ export const SkillsSection = () => {
       setFormOpen(false);
       setSelectedSkill(null);
       await fetchSkills();
+      await fetchSuggestions();
+      onChange?.();
     } catch (err) {
       showError(err instanceof Error ? err.message : "Failed to save skill");
     } finally {
@@ -91,6 +144,8 @@ export const SkillsSection = () => {
       setDeleteDialogOpen(false);
       setSkillToDelete(null);
       await fetchSkills();
+      await fetchSuggestions();
+      onChange?.();
     } catch (err) {
       showError(err instanceof Error ? err.message : "Failed to delete skill");
     } finally {
@@ -113,16 +168,113 @@ export const SkillsSection = () => {
 
   return (
     <Box>
-      <PageHeader
-        title="Skills"
-        subtitle="Manage your skills and expertise"
-        count={skills.length}
-        action={
-          <ResponsiveButton collapseBreakpoint="sm" icon={<Add />} onClick={handleAdd}>
+      {!embedded && (
+        <PageHeader
+          title="Skills"
+          subtitle="Manage your skills and expertise"
+          count={skills.length}
+          action={
+            <ResponsiveButton collapseBreakpoint="sm" icon={<Add />} onClick={handleAdd}>
+              Add Skill
+            </ResponsiveButton>
+          }
+        />
+      )}
+      {embedded && (
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            mb: 2.5,
+          }}
+        >
+          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+            {skills.length} {skills.length === 1 ? "skill" : "skills"}
+          </Typography>
+          <ResponsiveButton
+            collapseBreakpoint="sm"
+            icon={<Add />}
+            onClick={handleAdd}
+            size="small"
+          >
             Add Skill
           </ResponsiveButton>
-        }
-      />
+        </Box>
+      )}
+
+      {suggestions.length > 0 && (
+        <Box sx={{ mb: 3 }}>
+          <SectionCard
+            title="Suggested skills"
+            count={suggestions.length}
+            icon={<AutoAwesome color="primary" />}
+          >
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+              Matching skills found in the technologies and certifications on
+              your profile. Add the ones you want — nothing is added
+              automatically.
+            </Typography>
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+              {suggestions.map((suggestion) => (
+                <Box
+                  key={suggestion.name}
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1,
+                    flexWrap: "wrap",
+                    p: 1.25,
+                    borderRadius: 1.5,
+                    border: "1px solid",
+                    borderColor: "divider",
+                  }}
+                >
+                  <Box sx={{ flex: 1, minWidth: 170 }}>
+                    <Typography variant="body2" fontWeight={600}>
+                      {suggestion.name}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ display: "block" }}
+                    >
+                      {suggestion.evidence?.[0] ||
+                        (suggestion.source === "certification"
+                          ? "From your certifications"
+                          : "From your technologies")}
+                      {suggestion.evidence?.length > 1
+                        ? ` +${suggestion.evidence.length - 1} more`
+                        : ""}
+                    </Typography>
+                  </Box>
+                  <Chip
+                    label={suggestion.category}
+                    size="small"
+                    variant="outlined"
+                  />
+                  <Chip
+                    label={HelperFunctions.capitalizeString(
+                      suggestion.level.toLowerCase(),
+                    )}
+                    size="small"
+                    color="primary"
+                    variant="outlined"
+                  />
+                  <ResponsiveButton
+                    size="small"
+                    icon={<Add />}
+                    onClick={() => handleAcceptSuggestion(suggestion)}
+                    disabled={addingSuggestion === suggestion.name}
+                  >
+                    Add
+                  </ResponsiveButton>
+                </Box>
+              ))}
+            </Box>
+          </SectionCard>
+        </Box>
+      )}
 
       {loading ? (
         <SkeletonLoader

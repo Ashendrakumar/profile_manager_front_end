@@ -33,6 +33,7 @@ const GoogleCallbackPage = () => {
   const hasFired = useRef(false); // Guard against double-invocation in StrictMode
 
   const token = searchParams.get("token");
+  const refreshToken = searchParams.get("refreshToken");
   const chatbotToken = searchParams.get("chatbotToken");
   const oauthError = searchParams.get("error");
 
@@ -53,10 +54,10 @@ const GoogleCallbackPage = () => {
     }
 
     // Exchange token for full user profile and update auth state
-    loginWithToken(token, chatbotToken).catch(() => {
+    loginWithToken(token, chatbotToken, refreshToken).catch(() => {
       // loginWithToken already navigates to /login on failure
     });
-  }, [token, chatbotToken, oauthError, loginWithToken, navigate]);
+  }, [token, refreshToken, chatbotToken, oauthError, loginWithToken, navigate]);
 
   // Show a user-friendly message if the error param is present in the URL
   if (oauthError) {

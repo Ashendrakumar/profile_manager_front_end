@@ -13,6 +13,7 @@ import {
   ThemeProvider,
   useThemeMode,
   AuthProvider,
+  PreferencesProvider,
   ToastProvider,
 } from "@/contexts";
 import { MainLayout } from "@/layouts";
@@ -84,14 +85,16 @@ const AppContent = () => {
         <CssBaseline />
         <BrowserRouter>
           <AuthProvider>
-            <ChatbotWidget />
-            <ToastProvider>
-              <MainLayout>
-                <Suspense fallback={<TopProgressBar />}>
-                  <Router />
-                </Suspense>
-              </MainLayout>
-            </ToastProvider>
+            <PreferencesProvider>
+              <ChatbotWidget />
+              <ToastProvider>
+                <MainLayout>
+                  <Suspense fallback={<TopProgressBar />}>
+                    <Router />
+                  </Suspense>
+                </MainLayout>
+              </ToastProvider>
+            </PreferencesProvider>
           </AuthProvider>
         </BrowserRouter>
       </LocalizationProvider>

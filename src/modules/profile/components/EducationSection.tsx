@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect, useMemo } from "react";
-import { Box, Grid } from "@mui/material";
+import { Box, Grid, Typography } from "@mui/material";
 import {
   Add,
   Edit,
@@ -27,7 +27,17 @@ import {
 import { EducationForm } from "./EducationForm";
 import { HelperFunctions } from "@/utils/helpers";
 
-export const EducationSection = () => {
+interface EducationSectionProps {
+  /** Render without the page header so the section can live inside a drawer. */
+  embedded?: boolean;
+  /** Called after any create/update/delete so parents can refresh completion. */
+  onChange?: () => void;
+}
+
+export const EducationSection = ({
+  embedded = false,
+  onChange,
+}: EducationSectionProps = {}) => {
   const { showSuccess, showError } = useToast();
   const [education, setEducation] = useState<Education[]>([]);
   const [formOpen, setFormOpen] = useState(false);
@@ -87,6 +97,7 @@ export const EducationSection = () => {
       setFormOpen(false);
       setSelectedEducation(null);
       await fetchEducation();
+      onChange?.();
     } catch (err) {
       showError(
         err instanceof Error ? err.message : "Failed to save education",
@@ -106,6 +117,7 @@ export const EducationSection = () => {
       setDeleteDialogOpen(false);
       setEducationToDelete(null);
       await fetchEducation();
+      onChange?.();
     } catch (err) {
       showError(
         err instanceof Error ? err.message : "Failed to delete education",
@@ -123,16 +135,40 @@ export const EducationSection = () => {
 
   return (
     <Box>
-      <PageHeader
-        title="Education"
-        subtitle="Manage your educational background"
-        count={education.length}
-        action={
-          <ResponsiveButton collapseBreakpoint="sm" icon={<Add />} onClick={handleAdd}>
+      {!embedded && (
+        <PageHeader
+          title="Education"
+          subtitle="Manage your educational background"
+          count={education.length}
+          action={
+            <ResponsiveButton collapseBreakpoint="sm" icon={<Add />} onClick={handleAdd}>
+              Add Education
+            </ResponsiveButton>
+          }
+        />
+      )}
+      {embedded && (
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            mb: 2.5,
+          }}
+        >
+          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+            {education.length} {education.length === 1 ? "entry" : "entries"}
+          </Typography>
+          <ResponsiveButton
+            collapseBreakpoint="sm"
+            icon={<Add />}
+            onClick={handleAdd}
+            size="small"
+          >
             Add Education
           </ResponsiveButton>
-        }
-      />
+        </Box>
+      )}
 
       {loading ? (
         <SkeletonLoader count={3} minItemWidth={320} gap={3} lines={2} />
