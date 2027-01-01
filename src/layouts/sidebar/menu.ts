@@ -1,7 +1,6 @@
 import { ROUTES } from "@/constants";
 import {
   LayoutDashboard,
-  Info,
   UsersRound,
   User,
   GraduationCap,
