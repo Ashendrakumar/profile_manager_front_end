@@ -27,12 +27,12 @@ export const sidebarMenus: MenuItem[] = [
     icon: LayoutDashboard, // Perfect choice for general analytics overview
     adminOnly: true,
   },
-  {
-    title: "About",
-    path: ROUTES.ABOUT,
-    icon: Info, // Universal standard for app/company overview information
-    adminOnly: true,
-  },
+  // {
+  //   title: "About",
+  //   path: ROUTES.ABOUT,
+  //   icon: Info, // Universal standard for app/company overview information
+  //   adminOnly: true,
+  // },
   {
     title: "Users",
     path: ROUTES.USERS,

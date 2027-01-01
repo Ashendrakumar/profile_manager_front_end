@@ -38,7 +38,7 @@ const GoogleCallbackPage = lazy(
 );
 
 const HomePage = lazy(() => import("@/modules/home/pages/HomePage"));
-const AboutPage = lazy(() => import("@/modules/about/pages/AboutPage"));
+// const AboutPage = lazy(() => import("@/modules/about/pages/AboutPage"));
 const AdminAboutPanel = lazy(
   () => import("@/modules/about/pages/AdminAboutPanel"),
 );
@@ -155,16 +155,16 @@ export const routes: AppRoute[] = [
       keywords: "react, home, welcome",
     },
   },
-  {
-    path: ROUTES.ABOUT,
-    element: guard(<AboutPage />, { isProtected: true }),
-    isProtected: true,
-    metadata: {
-      title: "About Us - Profile Manager",
-      description: "Learn more about Profile Manager and our mission",
-      keywords: "about, information, company",
-    },
-  },
+  // {
+  //   path: ROUTES.ABOUT,
+  //   element: guard(<AboutPage />, { isProtected: true }),
+  //   isProtected: true,
+  //   metadata: {
+  //     title: "About Us - Profile Manager",
+  //     description: "Learn more about Profile Manager and our mission",
+  //     keywords: "about, information, company",
+  //   },
+  // },
   // ── Retired: Personal & Contact are now merged into My Profile (/profile).
   //    Keep the old paths as redirects so existing links/bookmarks still land.
   {

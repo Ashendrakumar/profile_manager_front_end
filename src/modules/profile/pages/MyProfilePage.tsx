@@ -48,9 +48,10 @@ import {
 import { useMetadata } from "@/hooks";
 import { useToast } from "@/contexts/toastContext";
 import { useAuth, usePreferences } from "@/contexts";
+import type { User as UserType } from "@/modules/auth";
 import { HelperFunctions } from "@/utils/helpers";
 import { formatDate } from "@/utils";
-import { ResponsiveButton } from "@/common/components";
+import { PageHeader, ResponsiveButton } from "@/common/components";
 import { SideDrawer } from "@/common/components/SideDrawer";
 import {
   profileService,
@@ -312,8 +313,8 @@ const ViewCard = ({
 
 const MyProfilePage = () => {
   const theme = useTheme();
-  const { showError } = useToast();
-  const { user } = useAuth();
+  const { showError, showSuccess } = useToast();
+  const { user, updateUser } = useAuth();
   // Re-render preview dates when the member's language/timezone/date format change.
   usePreferences();
 
@@ -329,6 +330,7 @@ const MyProfilePage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [gettingPortfolio, setGettingPortfolio] = useState(false);
   const [drawer, setDrawer] = useState<DrawerName>(null);
 
   useMetadata({
@@ -430,6 +432,41 @@ const MyProfilePage = () => {
   const portfolioGenerated = Boolean(
     user?.portfolio?.isGenerated && portfolioLink,
   );
+
+  // Header action, matching the Add buttons on the section screens: open the
+  // published portfolio, or generate the link first if it doesn't exist yet.
+  const handleGetPortfolio = async () => {
+    if (gettingPortfolio) return;
+    if (portfolioGenerated) {
+      window.open(portfolioLink, "_blank", "noopener,noreferrer");
+      return;
+    }
+    try {
+      setGettingPortfolio(true);
+      const response = await profileService.generatePortfolioLink();
+      const nextLink = response?.data?.link;
+      if (!nextLink) {
+        showError("Could not generate a portfolio link");
+        return;
+      }
+      if (user) {
+        updateUser({
+          ...(user as UserType),
+          portfolio: { link: nextLink, isGenerated: true },
+        });
+      }
+      showSuccess("Portfolio link generated");
+      window.open(nextLink, "_blank", "noopener,noreferrer");
+      refreshCompletion();
+    } catch (err) {
+      showError(
+        (err as { message?: string })?.message ||
+          "Failed to generate portfolio link",
+      );
+    } finally {
+      setGettingPortfolio(false);
+    }
+  };
 
   // Clicking a missing section scrolls its hub card into view and opens its
   // side drawer so it can be completed without leaving the page.
@@ -537,13 +574,20 @@ const MyProfilePage = () => {
   return (
     <>
       {/* Page header */}
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="h4">My Profile</Typography>
-        <Typography variant="body2" color="text.secondary">
-          Your completion and every profile section — edit in side drawers without
-          leaving this page
-        </Typography>
-      </Box>
+      <PageHeader
+        title="My Profile"
+        subtitle="Your completion and every profile section — edit in side drawers without leaving this page"
+        action={
+          <ResponsiveButton
+            collapseBreakpoint="sm"
+            icon={<Public />}
+            onClick={handleGetPortfolio}
+            disabled={gettingPortfolio}
+          >
+            Get Portfolio
+          </ResponsiveButton>
+        }
+      />
 
       <Grid container spacing={3} alignItems="flex-start">
         {/* ── Sticky summary rail ── */}

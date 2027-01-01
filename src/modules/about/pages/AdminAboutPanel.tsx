@@ -24,7 +24,7 @@ import { useNavigate } from "react-router-dom";
 import { useToast } from "@/contexts/toastContext";
 import { aboutService, type Feature } from "../services/aboutService";
 import TextEditor from "@/common/components/TextEditor";
-import { Input, SkeletonLoader } from "@/common/components";
+import { Input, PageHeader, SkeletonLoader } from "@/common/components";
 import { ROUTES } from "@/constants";
 import { ResponsiveButton } from "@/common/components/ResponsiveButton";
 
@@ -177,28 +177,21 @@ const AdminAboutPanel = () => {
 
   return (
     <>
-      <Box
-        sx={{
-          mb: 2,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-        }}
-      >
-        <Typography variant="h4" gutterBottom>
-          Manage About Content
-        </Typography>
-        <ResponsiveButton
-          variant="outlined"
-          collapseBreakpoint="sm"
-          icon={<ArrowBack />}
-          onClick={() => {
-            navigate(ROUTES.ABOUT);
-          }}
-        >
-          Back
-        </ResponsiveButton>
-      </Box>
+      <PageHeader
+        title="Manage About Content"
+        action={
+          <ResponsiveButton
+            variant="outlined"
+            collapseBreakpoint="sm"
+            icon={<ArrowBack />}
+            onClick={() => {
+              navigate(ROUTES.ABOUT);
+            }}
+          >
+            Back
+          </ResponsiveButton>
+        }
+      />
 
       <form onSubmit={handleSubmit}>
         <Grid container spacing={3}>

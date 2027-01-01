@@ -11,6 +11,7 @@ import { useMetadata } from "@/hooks";
 import { useAuth } from "@/contexts";
 import { aboutService, type AboutData } from "../services/aboutService";
 import {
+  PageHeader,
   SkeletonLoader,
   EntityCard,
   ResponsiveButton,
@@ -69,31 +70,22 @@ const AboutPage = () => {
 
   return (
     <>
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          mb: 3,
-        }}
-      >
-        <Typography variant="h3" component="h1">
-          {aboutData?.title || "About Profile Manager"}
-        </Typography>
-
-        {/* Edit button for admins */}
-        {user?.role === "admin" && (
-          <ResponsiveButton
-            collapseBreakpoint="sm"
-            icon={<Edit />}
-            onClick={() => {
-              navigate(ROUTES.ADMIN_ABOUT);
-            }}
-          >
-            Edit
-          </ResponsiveButton>
-        )}
-      </Box>
+      <PageHeader
+        title={aboutData?.title || "About Profile Manager"}
+        action={
+          user?.role === "admin" ? (
+            <ResponsiveButton
+              collapseBreakpoint="sm"
+              icon={<Edit />}
+              onClick={() => {
+                navigate(ROUTES.ADMIN_ABOUT);
+              }}
+            >
+              Edit
+            </ResponsiveButton>
+          ) : undefined
+        }
+      />
 
       {error && <Alert severity="error">{error}</Alert>}
 

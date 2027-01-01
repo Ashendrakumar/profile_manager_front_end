@@ -1,6 +1,6 @@
 /**
  * ProfileMenu Component
- * User profile menu with theme toggle and logout
+ * User profile menu with portfolio shortcut, user info and logout
  */
 
 import { useState } from "react";
@@ -15,9 +15,9 @@ import {
   Button,
   alpha,
 } from "@mui/material";
-import { User, Sun, Moon, ExternalLink, Sparkles, LogOut } from "lucide-react"; // Integrated Lucide React
+import { User, ExternalLink, Sparkles, LogOut } from "lucide-react"; // Integrated Lucide React
 
-import { useThemeMode, useAuth } from "@/contexts";
+import { useAuth } from "@/contexts";
 import { profileService } from "@/modules/profile";
 import type { User as UserType } from "@/modules/auth";
 import { useNavigate } from "react-router-dom";
@@ -26,7 +26,6 @@ import { UserAvatar } from "./UserAvatar";
 import { HelperFunctions } from "@/utils/helpers";
 
 export const ProfileMenu = () => {
-  const { mode, toggleTheme } = useThemeMode();
   const { logout, user, updateUser } = useAuth();
   const navigate = useNavigate();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
@@ -73,11 +72,6 @@ export const ProfileMenu = () => {
   const handleUserInfo = () => {
     handleMenuClose();
     navigate(ROUTES.PROFILE);
-  };
-
-  const handleThemeToggle = () => {
-    toggleTheme();
-    handleMenuClose();
   };
 
   return (
@@ -212,16 +206,6 @@ export const ProfileMenu = () => {
           </ListItemIcon>
           <ListItemText
             primary="User Info"
-            primaryTypographyProps={{ variant: "body2" }}
-          />
-        </MenuItem>
-
-        <MenuItem onClick={handleThemeToggle} sx={{ borderRadius: 1 }}>
-          <ListItemIcon sx={{ color: "text.secondary" }}>
-            {mode === "light" ? <Moon size={16} /> : <Sun size={16} />}
-          </ListItemIcon>
-          <ListItemText
-            primary={`${mode === "light" ? "Dark" : "Light"} Mode`}
             primaryTypographyProps={{ variant: "body2" }}
           />
         </MenuItem>

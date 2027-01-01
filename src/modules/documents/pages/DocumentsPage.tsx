@@ -26,6 +26,7 @@ import {
 import { useToast } from "@/contexts/toastContext";
 import {
   ConfirmDialog,
+  PageHeader,
   ResponsiveButton,
   SkeletonLoader,
 } from "@/common/components";
@@ -319,43 +320,31 @@ const DocumentsPage = () => {
 
   return (
     <Box>
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          mb: 3,
-          gap: 2,
-          flexWrap: "wrap",
-        }}
-      >
-        <Box>
-          <Typography variant="h5" gutterBottom>
-            Documents & Folders
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Create folders, upload documents, and keep everything organized with
-            display names.
-          </Typography>
-        </Box>
-        <ResponsiveButton icon={<Add />} onClick={openCreateMenu}>
-          Add New
-        </ResponsiveButton>
-        <Menu
-          anchorEl={createMenuAnchor}
-          open={Boolean(createMenuAnchor)}
-          onClose={closeCreateMenu}
-          transformOrigin={{ horizontal: "right", vertical: "top" }}
-          anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
-        >
-          <MenuItem onClick={() => handleCreateSelection("folder")}>
-            Create Folder
-          </MenuItem>
-          <MenuItem onClick={() => handleCreateSelection("document")}>
-            Upload Document
-          </MenuItem>
-        </Menu>
-      </Box>
+      <PageHeader
+        title="Documents & Folders"
+        subtitle="Create folders, upload documents, and keep everything organized with display names."
+        action={
+          <>
+            <ResponsiveButton icon={<Add />} onClick={openCreateMenu}>
+              Add New
+            </ResponsiveButton>
+            <Menu
+              anchorEl={createMenuAnchor}
+              open={Boolean(createMenuAnchor)}
+              onClose={closeCreateMenu}
+              transformOrigin={{ horizontal: "right", vertical: "top" }}
+              anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
+            >
+              <MenuItem onClick={() => handleCreateSelection("folder")}>
+                Create Folder
+              </MenuItem>
+              <MenuItem onClick={() => handleCreateSelection("document")}>
+                Upload Document
+              </MenuItem>
+            </Menu>
+          </>
+        }
+      />
 
       <Grid
         container
@@ -394,10 +383,9 @@ const DocumentsPage = () => {
               justifyContent: "space-between",
               alignItems: "center",
               gap: 2,
-              flexWrap: "wrap",
             }}
           >
-            <Box>
+            <Box sx={{ minWidth: 0 }}>
               <Typography variant="subtitle1" fontWeight={700}>
                 Folders
               </Typography>
@@ -405,7 +393,7 @@ const DocumentsPage = () => {
                 Organize your documents.
               </Typography>
             </Box>
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
               <ResponsiveButton
                 variant="outlined"
                 size="medium"
@@ -445,12 +433,11 @@ const DocumentsPage = () => {
               justifyContent: "space-between",
               alignItems: "center",
               gap: 2,
-              flexWrap: "wrap",
             }}
           >
             {selectedFolder ? (
               <>
-                <Box>
+                <Box sx={{ minWidth: 0 }}>
                   <Breadcrumbs aria-label="folder path" separator="|">
                     {buildFolderPath(selectedFolder._id).map((f, i, arr) => {
                       const isLast = i === arr.length - 1;
@@ -491,7 +478,7 @@ const DocumentsPage = () => {
                       "Manage your uploaded files here"}
                   </Typography>
                 </Box>
-                <Stack direction="row" spacing={1}>
+                <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
                   <ResponsiveButton
                     size="medium"
                     variant="outlined"

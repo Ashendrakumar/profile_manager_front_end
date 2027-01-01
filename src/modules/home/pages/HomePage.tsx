@@ -52,7 +52,7 @@ import { formatDate } from "@/utils";
 import { userService } from "@/modules/users/services/userService";
 import { HelperFunctions } from "@/utils/helpers";
 import { StatCard } from "../components/StatCard";
-import { ResponsiveButton } from "@/common/components";
+import { PageHeader, ResponsiveButton } from "@/common/components";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface EnrichedUser {
@@ -242,26 +242,15 @@ const HomePage = () => {
   );
 
   const pageHeader = (
-    <Box
-      sx={{
-        display: "flex",
-        alignItems: "flex-start",
-        justifyContent: "space-between",
-        flexWrap: "wrap",
-        gap: 1.5,
-        mb: 3,
-      }}
-    >
-      <Box>
-        <Typography variant="h4">Dashboard</Typography>
-        <Typography variant="body2" color="text.secondary">
-          Overview of members, completion and activity
-        </Typography>
-      </Box>
-      <ResponsiveButton icon={<Refresh />} onClick={fetchDashboard} disabled={loading}>
-        Refresh
-      </ResponsiveButton>
-    </Box>
+    <PageHeader
+      title="Dashboard"
+      subtitle="Overview of members, completion and activity"
+      action={
+        <ResponsiveButton icon={<Refresh />} onClick={fetchDashboard} disabled={loading}>
+          Refresh
+        </ResponsiveButton>
+      }
+    />
   );
 
   if (error && !data) {

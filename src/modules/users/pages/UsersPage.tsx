@@ -44,6 +44,7 @@ import type {
   UpdateUserRequest,
 } from "../services/userService";
 import {
+  PageHeader,
   SkeletonLoader,
   ConfirmDialog,
   ResponsiveButton,
@@ -334,49 +335,36 @@ const UsersPage = () => {
 
   return (
     <>
-      {/* Page header */}
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: { xs: "stretch", sm: "flex-end" },
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 2,
-          mb: 3,
-        }}
-      >
-        <Box>
-          <Typography variant="h4">Users</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {isAdmin ? "Manage users and their permissions" : "Browse the users list"}
-          </Typography>
-        </Box>
-
-        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ flexShrink: 0 }}>
-          <TextField
-            size="small"
-            placeholder="Search users…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <Search fontSize="small" />
-                </InputAdornment>
-              ),
-            }}
-            sx={{
-              minWidth: { xs: "100%", sm: 260 },
-              "& .MuiOutlinedInput-root": { borderRadius: 999 },
-            }}
-          />
-          {isAdmin && (
-            <ResponsiveButton collapseBreakpoint="sm" icon={<Add />} onClick={handleCreateUser}>
-              Add User
-            </ResponsiveButton>
-          )}
-        </Stack>
-      </Box>
+      <PageHeader
+        title="Users"
+        subtitle={isAdmin ? "Manage users and their permissions" : "Browse the users list"}
+        action={
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            <TextField
+              size="small"
+              placeholder="Search users…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search fontSize="small" />
+                  </InputAdornment>
+                ),
+              }}
+              sx={{
+                width: { xs: 140, sm: 260 },
+                "& .MuiOutlinedInput-root": { borderRadius: 999 },
+              }}
+            />
+            {isAdmin && (
+              <ResponsiveButton collapseBreakpoint="sm" icon={<Add />} onClick={handleCreateUser}>
+                Add User
+              </ResponsiveButton>
+            )}
+          </Stack>
+        }
+      />
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
