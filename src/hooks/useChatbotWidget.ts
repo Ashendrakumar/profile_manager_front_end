@@ -10,7 +10,7 @@ import { useEffect } from "react";
 
 const configuredUrl = String(import.meta.env.VITE_CHATBOT_URL || "").trim();
 const defaultUrl = import.meta.env.PROD
-  ? "https://profile-assistant-chatbot.onrender.com"
+  ? "https://profile-bot-sgth.onrender.com"
   : "http://localhost:9000";
 const CHATBOT_BASE_URL = (configuredUrl || defaultUrl).replace(/\/+$/, "");
 const WIDGET_URL = `${CHATBOT_BASE_URL}/widget.js`;

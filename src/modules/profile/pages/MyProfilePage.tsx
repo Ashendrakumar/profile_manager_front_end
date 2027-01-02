@@ -833,11 +833,11 @@ const MyProfilePage = () => {
                       Resume
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                      Your primary resume — shown on your profile & portfolio
+                      Your primary resume — downloaded from your portfolio
                     </Typography>
                   </Box>
                   <ResponsiveButton icon={<Edit fontSize="small" />} variant="outlined" onClick={() => setDrawer("resume")}>
-                    Edit
+                    Manage
                   </ResponsiveButton>
                 </Box>
 
@@ -879,6 +879,14 @@ const MyProfilePage = () => {
                           color="primary"
                           sx={{ height: 20 }}
                         />
+                        {primaryResume.source === "generated" && (
+                          <Chip
+                            label="Generated"
+                            size="small"
+                            variant="outlined"
+                            sx={{ height: 20 }}
+                          />
+                        )}
                       </Stack>
                       {resumes.length > 1 && (
                         <Typography variant="caption" color="text.secondary">
@@ -912,7 +920,7 @@ const MyProfilePage = () => {
                       "&:hover": { borderColor: "primary.main", color: "primary.main" },
                     }}
                   >
-                    <Typography variant="body2">＋ Add your first resume</Typography>
+                    <Typography variant="body2">＋ Add or generate your first resume</Typography>
                   </Box>
                 )}
               </Box>

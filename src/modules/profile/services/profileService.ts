@@ -13,7 +13,15 @@ export interface ResumeItem {
   filePath: string;
   downloadUrl: string;
   isPrimary: boolean;
+  source?: "uploaded" | "generated";
+  template?: string;
   uploadedAt?: string;
+}
+
+export interface ResumeTemplate {
+  id: string;
+  name: string;
+  description: string;
 }
 
 export interface PersonalDetails {
@@ -536,6 +544,27 @@ export const profileService = {
 
   getResumes: async (): Promise<{ resumes: ResumeItem[] }> => {
     return apiService.get<{ resumes: ResumeItem[] }>("/upload/resumes");
+  },
+
+  getResumeTemplates: async (): Promise<{ templates: ResumeTemplate[] }> => {
+    return apiService.get<{ templates: ResumeTemplate[] }>(
+      "/upload/resume/templates",
+    );
+  },
+
+  generateResume: async (
+    template: string,
+    makePrimary = false,
+  ): Promise<{
+    message: string;
+    resume: ResumeItem;
+    resumes: ResumeItem[];
+  }> => {
+    return apiService.post<{
+      message: string;
+      resume: ResumeItem;
+      resumes: ResumeItem[];
+    }>("/upload/resume/generate", { template, makePrimary });
   },
 
   setPrimaryResume: async (
